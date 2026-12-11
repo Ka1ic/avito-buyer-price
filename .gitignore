@@ -1,0 +1,6 @@
+.DS_Store
+*.csv
+*.zip
+.venv/
+.ipynb_checkpoints/
+__pycache__/
