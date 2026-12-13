@@ -1,6 +1,7 @@
 """Export Stepik predictions from the fixed mix of Luna prompts."""
 import argparse
 import csv
+import fcntl
 import json
 from pathlib import Path
 from subprocess import TimeoutExpired
@@ -61,6 +62,11 @@ def main():
 
     workdir = args.workdir
     workdir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    lock = (workdir / "run.lock").open("a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit("Разметка уже запущена для этой папки")
     manifest = workdir / "prompts.json"
     if manifest.exists():
         if read_json(manifest) != prompts:
@@ -90,7 +96,7 @@ def main():
     for vertical, prompt in prompts.items():
         subset = [row for row in rows if row["vertical"] == vertical]
         print(f"{vertical} · {'отдельный' if vertical in ('Goods', 'Transport') else 'общий'} промпт", flush=True)
-        _, predictions = evaluate(agent, subset, prompt, workdir / f"test-{vertical}.jsonl", workers=8)
+        _, predictions = evaluate(agent, subset, prompt, workdir / f"test-{vertical}.jsonl", workers=4)
         prices.update((row["chat_id"], price) for row, price in zip(subset, predictions))
     answer = workdir / "answer.csv"
     write_answer(answer, rows, prices)
