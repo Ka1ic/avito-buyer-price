@@ -44,7 +44,7 @@ def train_samples(agent, validation, previous=None):
     return {"inspect": inspect, "select": select}
 
 
-def evaluate(agent, rows, instructions, location):
+def evaluate(agent, rows, instructions, location, workers=4):
     cached = {}
     if location.exists():
         cached = dict(json.loads(line) for line in location.read_text().splitlines())
@@ -57,7 +57,7 @@ def evaluate(agent, rows, instructions, location):
         except agent["InvalidPrice"]:
             return "NONE"
 
-    with location.open("a", encoding="utf-8") as file, ThreadPoolExecutor(max_workers=4) as pool:
+    with location.open("a", encoding="utf-8") as file, ThreadPoolExecutor(max_workers=workers) as pool:
         while batch := list(islice(pending, 4)):
             futures = [(row, pool.submit(predict, row)) for row in batch]
             error = None

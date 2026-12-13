@@ -71,15 +71,17 @@ def main():
     predict = agent["predict_codex"]
 
     def retry_prediction(row, instructions):
-        try:
-            return predict(row, instructions)
-        except TimeoutExpired:
-            print("Повтор запроса после тайм-аута", flush=True)
-        except RuntimeError as error:
-            if str(error) != "В прогоне обнаружен вызов инструмента":
-                raise
-            print("Повтор запроса после отклонения ответа с вызовом инструмента", flush=True)
-        return predict(row, instructions)
+        for attempt in range(3):
+            try:
+                return predict(row, instructions)
+            except TimeoutExpired:
+                if attempt == 2:
+                    raise
+                print(f"Повтор запроса после тайм-аута ({attempt + 1}/2)", flush=True)
+            except RuntimeError as error:
+                if str(error) != "В прогоне обнаружен вызов инструмента" or attempt == 2:
+                    raise
+                print(f"Повтор запроса после отклонения ответа с вызовом инструмента ({attempt + 1}/2)", flush=True)
 
     agent["predict_codex"] = retry_prediction
     agent["score_agent"] = lambda rows, prices: None
@@ -88,7 +90,7 @@ def main():
     for vertical, prompt in prompts.items():
         subset = [row for row in rows if row["vertical"] == vertical]
         print(f"{vertical} · {'отдельный' if vertical in ('Goods', 'Transport') else 'общий'} промпт", flush=True)
-        _, predictions = evaluate(agent, subset, prompt, workdir / f"test-{vertical}.jsonl")
+        _, predictions = evaluate(agent, subset, prompt, workdir / f"test-{vertical}.jsonl", workers=8)
         prices.update((row["chat_id"], price) for row, price in zip(subset, predictions))
     answer = workdir / "answer.csv"
     write_answer(answer, rows, prices)
