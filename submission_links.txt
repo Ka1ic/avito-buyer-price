@@ -1,0 +1,2 @@
+репозиторий решения: [https://github.com/Ka1ic/avito-buyer-price/tree/main](https://github.com/Ka1ic/avito-buyer-price/tree/main)
+отчёт эксперементов: [https://github.com/Ka1ic/avito-buyer-price/blob/main/EXPERIMENTS.md](https://github.com/Ka1ic/avito-buyer-price/blob/main/EXPERIMENTS.md)
