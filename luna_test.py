@@ -96,7 +96,7 @@ def main():
     for vertical, prompt in prompts.items():
         subset = [row for row in rows if row["vertical"] == vertical]
         print(f"{vertical} · {'отдельный' if vertical in ('Goods', 'Transport') else 'общий'} промпт", flush=True)
-        _, predictions = evaluate(agent, subset, prompt, workdir / f"test-{vertical}.jsonl", workers=4)
+        _, predictions = evaluate(agent, subset, prompt, workdir / f"test-{vertical}.jsonl", workers=8)
         prices.update((row["chat_id"], price) for row, price in zip(subset, predictions))
     answer = workdir / "answer.csv"
     write_answer(answer, rows, prices)

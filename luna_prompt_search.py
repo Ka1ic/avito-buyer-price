@@ -1,6 +1,6 @@
 """Prompt optimization for GPT-6 Luna on disjoint Train samples."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from itertools import islice
 import json
 from pathlib import Path
@@ -58,10 +58,12 @@ def evaluate(agent, rows, instructions, location, workers=4):
             return "NONE"
 
     with location.open("a", encoding="utf-8") as file, ThreadPoolExecutor(max_workers=workers) as pool:
-        while batch := list(islice(pending, 4)):
-            futures = [(row, pool.submit(predict, row)) for row in batch]
-            error = None
-            for row, future in futures:
+        active = {pool.submit(predict, row): row for row in islice(pending, workers)}
+        error = None
+        while active:
+            done, _ = wait(active, return_when=FIRST_COMPLETED)
+            for future in done:
+                row = active.pop(future)
                 try:
                     price = future.result()
                 except Exception as exc:
@@ -73,8 +75,11 @@ def evaluate(agent, rows, instructions, location, workers=4):
                 file.flush()
                 if len(cached) % 10 == 0:
                     print(f"{location.stem}: {len(cached)}/{len(rows)}", flush=True)
-            if error is not None:
-                raise error
+            if error is None:
+                for row in islice(pending, workers - len(active)):
+                    active[pool.submit(predict, row)] = row
+        if error is not None:
+            raise error
     predictions = [cached[row["chat_id"]] for row in rows]
     return agent["score_agent"](rows, predictions), predictions
 
